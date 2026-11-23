@@ -283,7 +283,7 @@ export function AppShell({
         </header>
 
         <main id="dayflow-main" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          <div className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-5 sm:px-6 md:pb-10 md:pt-7 xl:px-8">
+          <div className="app-content mx-auto w-full max-w-[1180px] px-4 pb-28 pt-5 sm:px-6 md:pb-10 md:pt-7 xl:px-8">
             {children}
           </div>
         </main>

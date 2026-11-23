@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Check,
@@ -16,77 +16,52 @@ import { Card, CardHeader } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Select } from '@/components/ui/Field'
 import { ProgressRing } from '@/components/ui/Progress'
-import { useToast } from '@/components/ui/Toast'
 import { cn } from '@/lib/cn'
 import { colorVar } from '@/lib/constants'
 import { formatDuration, formatShortDate } from '@/lib/date'
 import { listExams } from '@/lib/exams'
 import { useT } from '@/i18n/I18nProvider'
 import { useRelativeDay } from '@/i18n/useRelativeDay'
-import { uid } from '@/lib/id'
 import { useRoute } from '@/lib/router'
 import { isOpenSubject, subjectShort } from '@/lib/subjects'
 import { useApp } from '@/store/AppStore'
-
-type Status = 'idle' | 'running' | 'paused' | 'complete'
-
-/** Short, gentle two-tone chime built with WebAudio so no asset is needed. */
-function playChime() {
-  try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-    if (!Ctx) return
-    const ctx = new Ctx()
-    const now = ctx.currentTime
-    ;[880, 1174.7].forEach((freq, i) => {
-      const osc = ctx.createOscillator()
-      const gain = ctx.createGain()
-      osc.type = 'sine'
-      osc.frequency.value = freq
-      gain.gain.setValueAtTime(0, now + i * 0.18)
-      gain.gain.linearRampToValueAtTime(0.18, now + i * 0.18 + 0.02)
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.18 + 0.5)
-      osc.connect(gain).connect(ctx.destination)
-      osc.start(now + i * 0.18)
-      osc.stop(now + i * 0.18 + 0.55)
-    })
-    window.setTimeout(() => ctx.close(), 1500)
-  } catch {
-    // Audio is a nicety; never let it break the timer.
-  }
-}
-
-function clockText(ms: number): string {
-  const total = Math.max(0, Math.ceil(ms / 1000))
-  const m = Math.floor(total / 60)
-  const s = total % 60
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-}
+import { clockText, useFocus } from '@/store/FocusProvider'
 
 export function FocusPage() {
-  const { state, dispatch, today } = useApp()
-  const { toast } = useToast()
+  const { state, today } = useApp()
   const route = useRoute()
   const t = useT()
   const relDay = useRelativeDay()
+  const { status, minutes, remaining, links, setMinutes, setLinks, start, pause, resume, stop, reset, acknowledge } =
+    useFocus()
 
   const presets = state.settings.focusPresets
-  const [minutes, setMinutes] = useState(presets[0] ?? 25)
-  const [status, setStatus] = useState<Status>('idle')
-  const [remaining, setRemaining] = useState((presets[0] ?? 25) * 60_000)
-  const [linkTaskId, setLinkTaskId] = useState<string>(route.query.task ?? '')
-  const [linkExamId, setLinkExamId] = useState<string>(route.query.exam ?? '')
-  // Si se llega desde una tarea o un examen, hereda su asignatura sin que haya que elegirla otra vez.
-  const [linkSubjectId, setLinkSubjectId] = useState<string>(
-    route.query.subject ??
-      state.tasks.find((x) => x.id === route.query.task)?.subjectId ??
-      state.subjects.find((s) => s.evaluation.some((e) => e.id === route.query.exam))?.id ??
-      '',
-  )
   const [immersive, setImmersive] = useState(false)
 
-  // Deadline-based so the countdown stays accurate when the tab is throttled.
-  const deadline = useRef<number>(0)
-  const startedAt = useRef<string>('')
+  // Si se llega desde una tarea, un examen o una asignatura, la sesión se vincula a ello
+  // (salvo que ya haya una en curso, que no se toca).
+  const arrived = useRef(false)
+  useEffect(() => {
+    if (arrived.current) return
+    arrived.current = true
+    const { task, exam, subject } = route.query
+    if ((status === 'running' || status === 'paused') || (!task && !exam && !subject)) return
+    setLinks({
+      taskId: task ?? '',
+      examId: exam ?? '',
+      // Hereda la asignatura de la tarea o del examen sin que haya que elegirla otra vez.
+      subjectId:
+        subject ??
+        state.tasks.find((x) => x.id === task)?.subjectId ??
+        state.subjects.find((x) => x.evaluation.some((e) => e.id === exam))?.id ??
+        '',
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const linkTaskId = links.taskId
+  const linkExamId = links.examId
+  const linkSubjectId = links.subjectId
 
   const openTasks = useMemo(
     () => state.tasks.filter((t) => t.status !== 'done').slice(0, 60),
@@ -109,129 +84,15 @@ export function FocusPage() {
   const todayMinutes = todaySessions.reduce((sum, s) => sum + s.actualMinutes, 0)
   const recent = state.sessions.slice(0, 6)
 
-  const record = useCallback(
-    (actualMinutes: number, completed: boolean) => {
-      if (actualMinutes < 1) return
-      dispatch({
-        type: 'addSession',
-        session: {
-          id: uid('foc'),
-          startedAt: startedAt.current || new Date().toISOString(),
-          date: today,
-          plannedMinutes: minutes,
-          actualMinutes: Math.round(actualMinutes),
-          completed,
-          taskId: linkTaskId || null,
-          goalId: null,
-          subjectId: linkSubjectId || null,
-          examId: linkExamId || null,
-          label: completed ? t('focus.sessionLabel') : t('focus.sessionLabelEarly'),
-        },
-      })
-    },
-    [dispatch, today, minutes, linkTaskId, linkExamId, linkSubjectId, t],
-  )
-
-  // Countdown loop.
-  useEffect(() => {
-    if (status !== 'running') return
-    const tick = () => {
-      const left = deadline.current - Date.now()
-      if (left <= 0) {
-        setRemaining(0)
-        setStatus('complete')
-        playChime()
-        record(minutes, true)
-        return
-      }
-      setRemaining(left)
-    }
-    tick()
-    const handle = window.setInterval(tick, 250)
-    return () => window.clearInterval(handle)
-  }, [status, minutes, record])
-
-  // Navigating away mid-session should bank the time already spent rather than
-  // throwing it away, so keep the latest run in a ref for the unmount handler.
-  const runRef = useRef({ status, minutes, remaining, record })
-  useEffect(() => {
-    runRef.current = { status, minutes, remaining, record }
-  })
-  useEffect(
-    () => () => {
-      const run = runRef.current
-      if (run.status !== 'running' && run.status !== 'paused') return
-      const elapsedMin = (run.minutes * 60_000 - Math.max(0, run.remaining)) / 60_000
-      run.record(elapsedMin, false)
-    },
-    [],
-  )
-
-  // Keep the tab title useful while a session runs.
-  useEffect(() => {
-    document.title =
-      status === 'running' || status === 'paused' ? `${clockText(remaining)} · DayFlow` : 'DayFlow'
-    return () => {
-      document.title = 'DayFlow'
-    }
-  }, [status, remaining])
-
-  const start = () => {
-    startedAt.current = new Date().toISOString()
-    deadline.current = Date.now() + minutes * 60_000
-    setRemaining(minutes * 60_000)
-    setStatus('running')
-  }
-
-  const pause = () => {
-    setRemaining(Math.max(0, deadline.current - Date.now()))
-    setStatus('paused')
-  }
-
-  const resume = () => {
-    deadline.current = Date.now() + remaining
-    setStatus('running')
-  }
-
-  const stop = () => {
-    const elapsedMs = minutes * 60_000 - Math.max(0, remaining)
-    const elapsedMin = elapsedMs / 60_000
-    record(elapsedMin, false)
-    setStatus('idle')
-    setRemaining(minutes * 60_000)
+  const stopSession = () => {
+    stop()
     setImmersive(false)
-    if (elapsedMin >= 1) toast(t('focus.logged', { duration: formatDuration(elapsedMin) }), { tone: 'info' })
   }
-
-  const reset = () => {
-    setStatus('idle')
-    setRemaining(minutes * 60_000)
-  }
-
-  const pickPreset = (value: number) => {
-    setMinutes(value)
-    if (status === 'idle' || status === 'complete') {
-      setRemaining(value * 60_000)
-      setStatus('idle')
-    }
-  }
-
-  const acknowledgeComplete = () => {
-    setStatus('idle')
-    setRemaining(minutes * 60_000)
+  const finishSession = () => {
+    acknowledge()
     setImmersive(false)
-    if (linkTaskId) {
-      const task = state.tasks.find((t) => t.id === linkTaskId)
-      if (task && task.status !== 'done') {
-        toast(t('focus.savedAsk'), {
-          actionLabel: t('focus.markDone'),
-          onAction: () => dispatch({ type: 'toggleTask', id: task.id }),
-        })
-        return
-      }
-    }
-    toast(t('focus.saved'))
   }
+  const pickPreset = (value: number) => setMinutes(value)
 
   // Escape leaves the distraction-free view.
   useEffect(() => {
@@ -301,7 +162,7 @@ export function FocusPage() {
               <Pause size={17} />
               {t('focus.pause')}
             </Button>
-            <Button variant="secondary" size="lg" onClick={stop}>
+            <Button variant="secondary" size="lg" onClick={stopSession}>
               <Square size={15} />
               Stop
             </Button>
@@ -318,7 +179,7 @@ export function FocusPage() {
               <RotateCcw size={15} />
               {t('focus.reset')}
             </Button>
-            <Button variant="secondary" size="lg" onClick={stop}>
+            <Button variant="secondary" size="lg" onClick={stopSession}>
               <Square size={15} />
               Stop
             </Button>
@@ -326,7 +187,7 @@ export function FocusPage() {
         ) : null}
 
         {status === 'complete' ? (
-          <Button variant="primary" size="lg" onClick={acknowledgeComplete}>
+          <Button variant="primary" size="lg" onClick={finishSession}>
             <Check size={17} />
             {t('focus.done')}
           </Button>
@@ -419,10 +280,12 @@ export function FocusPage() {
                   id="focus-subject"
                   value={linkSubjectId}
                   onChange={(e) => {
-                    setLinkSubjectId(e.target.value)
                     // Un examen de otra asignatura ya no encaja.
                     const examSubject = state.subjects.find((s) => s.evaluation.some((x) => x.id === linkExamId))
-                    if (examSubject && examSubject.id !== e.target.value) setLinkExamId('')
+                    setLinks({
+                      subjectId: e.target.value,
+                      ...(examSubject && examSubject.id !== e.target.value ? { examId: '' } : {}),
+                    })
                   }}
                   disabled={status === 'running'}
                 >
@@ -443,9 +306,8 @@ export function FocusPage() {
                 id="focus-task"
                 value={linkTaskId}
                 onChange={(e) => {
-                  setLinkTaskId(e.target.value)
                   const subjectOfTask = state.tasks.find((x) => x.id === e.target.value)?.subjectId
-                  if (subjectOfTask) setLinkSubjectId(subjectOfTask)
+                  setLinks({ taskId: e.target.value, ...(subjectOfTask ? { subjectId: subjectOfTask } : {}) })
                 }}
                 disabled={status === 'running'}
               >
@@ -465,10 +327,9 @@ export function FocusPage() {
                 id="focus-exam"
                 value={linkExamId}
                 onChange={(e) => {
-                  setLinkExamId(e.target.value)
                   // Estudiar para un examen es estudiar esa asignatura.
                   const entry = examChoices.find((x) => x.item.id === e.target.value)
-                  if (entry) setLinkSubjectId(entry.subject.id)
+                  setLinks({ examId: e.target.value, ...(entry ? { subjectId: entry.subject.id } : {}) })
                 }}
                 disabled={status === 'running'}
               >

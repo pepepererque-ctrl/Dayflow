@@ -6,12 +6,14 @@ import { Button } from '@/components/ui/Button'
 import { useRoute, useScrollReset } from '@/lib/router'
 import { STORAGE_KEY } from '@/lib/constants'
 import { AppProvider, useApp } from '@/store/AppStore'
+import { FocusProvider } from '@/store/FocusProvider'
 import { SyncProvider } from '@/store/SyncProvider'
 import { useThemeEffect } from '@/store/theme'
 import { I18nProvider } from '@/i18n/I18nProvider'
 import { es } from '@/i18n/es'
 import { AnalyticsPage } from '@/features/analytics/AnalyticsPage'
 import { ExamsPage } from '@/features/exams/ExamsPage'
+import { FocusChip } from '@/features/focus/FocusChip'
 import { FocusPage } from '@/features/focus/FocusPage'
 import { GoalDetailPage, GoalsPage } from '@/features/goals/GoalsPage'
 import { HabitDetailPage, HabitsPage } from '@/features/habits/HabitsPage'
@@ -119,6 +121,7 @@ function Routes() {
       <CommandPalette />
       <NotificationScheduler />
       <PushSync />
+      <FocusChip />
     </>
   )
 }
@@ -131,7 +134,9 @@ export default function App() {
           <ToastProvider>
             <ConfirmProvider>
               <SyncProvider>
-                <Routes />
+                <FocusProvider>
+                  <Routes />
+                </FocusProvider>
               </SyncProvider>
             </ConfirmProvider>
           </ToastProvider>

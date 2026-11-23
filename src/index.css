@@ -320,6 +320,17 @@
   }
 }
 
+/* Mientras la tarjeta del temporizador de enfoque está arriba a la derecha, el contenido
+   baja para no quedar debajo de ella (taparía los botones de cada pantalla). */
+html[data-focus-chip] .app-content {
+  padding-top: 4.75rem;
+}
+@media (min-width: 768px) {
+  html[data-focus-chip] .app-content {
+    padding-top: 5rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
