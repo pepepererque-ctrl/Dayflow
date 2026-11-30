@@ -871,6 +871,25 @@ export const es = {
   'eval.markFailed': 'Marcar como suspensa',
   'eval.statusUpdated': 'Estado de la asignatura actualizado',
 
+  'evalMode.label': 'Cómo cuentan los bloques',
+  'evalMode.blocks': 'Bloques',
+  'evalMode.terms': 'Trimestres',
+  'evalMode.continuous': 'Continua',
+  'evalMode.blocksHint': 'Los bloques suman según su peso (por ejemplo «Exámenes» y «Trabajos»).',
+  'evalMode.termsHint':
+    'Los bloques son trimestres o evaluaciones y la nota final es la media según su peso. Cuentan para la media de cada evaluación en Asignaturas.',
+  'evalMode.continuousHint':
+    'Evaluación continua: la nota final es solo la del último trimestre. Los anteriores sirven de seguimiento y para la media de cada evaluación.',
+  'eval.continuousNote': (v: { name: string }) => `Evaluación continua: la nota final es la de «${v.name}».`,
+  'eval.statProvisionalHint': 'del último trimestre con notas',
+  'groups.trackingOnly': 'no cuenta en la final',
+  'terms.t1': '1.ª eval.',
+  'terms.t2': '2.ª eval.',
+  'terms.t3': '3.ª eval.',
+  'terms.final': 'Final',
+  'terms.title': 'Media de todas las asignaturas por evaluación',
+  'terms.hint': (v: { label: string; n: number }) =>
+    `Media de la ${v.label.toLowerCase()} sobre ${v.n} ${v.n === 1 ? 'asignatura' : 'asignaturas'}`,
   'groups.title': 'Bloques de la evaluación',
   'groups.sub':
     'Trimestres, y dentro de cada uno «Exámenes» y «Trabajos» con su porcentaje: cada cosa pesa lo que tú digas.',

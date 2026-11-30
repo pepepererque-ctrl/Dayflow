@@ -26,6 +26,7 @@ import type {
   ClassKind,
   ColorKey,
   EnergyPattern,
+  EvalMode,
   Priority,
   SubjectStatus,
   TaskStatus,
@@ -159,6 +160,9 @@ export const MAX_BREAKS = 40
 
 /** Tope de partes de evaluación por asignatura. */
 export const MAX_EVAL_ITEMS = 20
+
+/** Modos de evaluación de una asignatura con bloques. */
+export const EVAL_MODES: EvalMode[] = ['blocks', 'terms', 'continuous']
 
 /** Tope de bloques y apartados de evaluación (trimestres, exámenes…) por asignatura. */
 export const MAX_EVAL_GROUPS = 24

@@ -364,19 +364,25 @@ export function AppShell({
 export function PageHeader({
   title,
   subtitle,
+  aside,
   actions,
   className,
 }: {
   title: ReactNode
   subtitle?: ReactNode
+  /** Junto al título (p. ej. unas medias), no con los botones del otro extremo. */
+  aside?: ReactNode
   actions?: ReactNode
   className?: string
 }) {
   return (
     <div className={cn('mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3', className)}>
-      <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-[-0.025em] text-ink sm:text-3xl">{title}</h1>
-        {subtitle ? <p className="mt-1 text-base text-ink-3">{subtitle}</p> : null}
+      <div className="flex min-w-0 flex-wrap items-end gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-ink sm:text-3xl">{title}</h1>
+          {subtitle ? <p className="mt-1 text-base text-ink-3">{subtitle}</p> : null}
+        </div>
+        {aside}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>

@@ -9,6 +9,7 @@ import type {
   EnergyPattern,
   EvalGroup,
   EvalItem,
+  EvalMode,
   FocusSession,
   Goal,
   GoalStatus,
@@ -33,6 +34,7 @@ import {
   MAX_CLASS_SLOTS,
   CATEGORY_KEYS,
   COLOR_KEYS,
+  EVAL_MODES,
   MAX_EVAL_GROUPS,
   MAX_EVAL_ITEMS,
   SCHEMA_VERSION,
@@ -273,6 +275,7 @@ function parseSubject(raw: unknown): Subject | null {
       .map((e) => ({ ...e, groupId: placeItem(e.groupId) }))
       .slice(0, MAX_EVAL_ITEMS),
     groups,
+    evalMode: oneOf<EvalMode>(raw.evalMode, EVAL_MODES, 'blocks'),
     createdAt: isoStamp(raw.createdAt, new Date().toISOString()),
   }
 }

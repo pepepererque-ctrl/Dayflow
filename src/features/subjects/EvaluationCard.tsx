@@ -19,6 +19,7 @@ import { diffDays, formatClock, formatShortDate } from '@/lib/date'
 import {
   PASS_GRADE,
   computeGrades,
+  currentGrade,
   formatGrade,
   groupGrades,
   leafGroups,
@@ -125,6 +126,10 @@ export function EvaluationCard({ subject }: { subject: Subject }) {
   const byGroup = useMemo(() => groupGrades(subject), [subject])
   const atLimit = subject.evaluation.length >= MAX_EVAL_ITEMS
   const grouped = subject.groups.length > 0
+  const provisional = useMemo(() => currentGrade(subject), [subject])
+  // En evaluación continua solo cuenta el último bloque.
+  const continuous = subject.evalMode === 'continuous' && grouped
+  const lastBlock = subject.groups.filter((g) => !g.parentId).at(-1)
   // Partes que no están en ningún sitio (sin bloque, o de un bloque que ya no existe).
   const placedIds = useMemo(() => new Set(leafGroups(subject).map((p) => p.group.id)), [subject])
   const ungrouped = subject.evaluation.filter((e) => !e.groupId || !placedIds.has(e.groupId))
@@ -238,6 +243,7 @@ export function EvaluationCard({ subject }: { subject: Subject }) {
               {t('groups.ofFinal', { n: formatGrade(group.weight) })} ·{' '}
               <span className={cn(gg.score !== null && 'font-medium text-ink-2')}>{summary}</span>
               {gg.recovered ? ` · ${t('groups.recovered')}` : ''}
+              {continuous && group.id !== lastBlock?.id ? ` · ${t('groups.trackingOnly')}` : ''}
             </p>
           </div>
           {gg.sections.length === 0 ? (
@@ -357,15 +363,21 @@ export function EvaluationCard({ subject }: { subject: Subject }) {
             ) : (
               <Stat
                 label={t('eval.statCurrent')}
-                hint={t('eval.statCurrentHint')}
-                value={grades.average === null ? '—' : formatGrade(grades.average)}
+                hint={grades.average === null && provisional !== null ? t('eval.statProvisionalHint') : t('eval.statCurrentHint')}
+                value={provisional === null ? '—' : formatGrade(provisional)}
               />
             )}
             <Stat label={t('eval.statMax')} value={formatGrade(grades.maxPossible)} />
             <Stat label={t('eval.statDone')} value={`${formatGrade(Math.round(grades.gradedPercent))} %`} />
           </div>
 
-          {grades.weightsOff ? (
+          {continuous && lastBlock ? (
+            <p className="mx-4 mt-3 text-xs leading-relaxed text-ink-3">
+              {t('eval.continuousNote', { name: lastBlock.name })}
+            </p>
+          ) : null}
+
+          {grades.weightsOff && !continuous ? (
             <p className="mx-4 mt-3 flex items-start gap-2 text-xs text-warn">
               <AlertTriangle size={13} className="mt-px shrink-0" />
               {t('eval.weightMismatch', { total: formatGrade(grades.totalWeight) })}

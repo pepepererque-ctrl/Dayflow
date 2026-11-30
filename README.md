@@ -36,7 +36,7 @@ raíz de un dominio o en una subcarpeta, sin reglas de reescritura.
   mínimos. Nota media del expediente ponderada por créditos. Cada asignatura puede dividirse en
   **bloques** con su propio peso (trimestres 25/35/35) y, dentro de cada bloque, **apartados** («Exámenes» 80 %,
   «Trabajos» 20 %): las partes pesan dentro de su apartado, el apartado dentro de su bloque y el bloque sobre
-  la nota final. Un bloque sin apartados guarda sus partes directamente (también sirve «Exámenes» y «Trabajos» como bloques). Cada bloque puede tener una **recuperación**
+  la nota final. Un bloque sin apartados guarda sus partes directamente (también sirve «Exámenes» y «Trabajos» como bloques). Cada asignatura elige cómo cuentan los bloques: por peso, como **trimestres** (media según su peso) o **evaluación continua** (la final es solo la del último trimestre). Arriba en Asignaturas salen las medias de todas las asignaturas en cada evaluación y la final, sobre lo evaluado cuando faltan notas. Cada bloque puede tener una **recuperación**
   aparte de los exámenes (sustituye a la nota del bloque si la mejora). Sin bloques, todo funciona como siempre.
 - **Exámenes**: cuenta atrás, siguiente examen y pasados. **Plan de estudio automático**: reparte
   sesiones entre hoy y la víspera en los huecos libres de la agenda, esquivando clases.

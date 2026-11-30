@@ -1,7 +1,7 @@
 import type { EvalGroup, EvalItem, Subject } from '@/types'
 
 /** Lo que necesita el cálculo de una asignatura. `groups` puede faltar en datos antiguos. */
-type Evaluable = Pick<Subject, 'evaluation'> & Partial<Pick<Subject, 'groups'>>
+type Evaluable = Pick<Subject, 'evaluation'> & Partial<Pick<Subject, 'groups' | 'evalMode'>>
 
 /** Nota mínima para aprobar en la escala 0-10. */
 export const PASS_GRADE = 5
@@ -110,7 +110,10 @@ export function leafGroups(subject: Evaluable): Array<{ group: EvalGroup; parent
 export function effectiveItems(subject: Evaluable): EvalItem[] {
   if (!(subject.groups ?? []).length) return subject.evaluation
 
-  const blocks = layout(subject)
+  const all = layout(subject)
+  // Evaluación continua: solo cuenta el último bloque; los anteriores son seguimiento.
+  const continuous = subject.evalMode === 'continuous' && all.length > 0
+  const blocks = continuous ? all.slice(-1) : all
   const placed = new Set(blocks.flatMap((b) => b.leaves.map((l) => l.group.id)))
   const out: EvalItem[] = []
   for (const block of blocks) {
@@ -136,8 +139,11 @@ export function effectiveItems(subject: Evaluable): EvalItem[] {
       out.push(...entries)
     }
   }
-  for (const item of subject.evaluation) {
-    if (!item.groupId || !placed.has(item.groupId)) out.push(item)
+  // Las partes sin sitio pesan por sí mismas, salvo en evaluación continua, donde solo cuenta el último bloque.
+  if (!continuous) {
+    for (const item of subject.evaluation) {
+      if (!item.groupId || !placed.has(item.groupId)) out.push(item)
+    }
   }
   return out
 }
@@ -216,6 +222,68 @@ export function groupGrades(subject: Evaluable): GroupGrade[] {
       recovered,
     }
   })
+}
+
+/**
+ * La nota que se enseña de una asignatura: la final si ya está todo evaluado y, si no, la media
+ * sobre lo evaluado. En evaluación continua, mientras el último trimestre no tenga notas, la del
+ * último que sí las tenga (es provisional: la final será la del último).
+ */
+export function currentGrade(subject: Evaluable): number | null {
+  const g = computeGrades(subject)
+  if (g.final !== null) return g.final
+  if (g.average !== null) return g.average
+  if (subject.evalMode === 'continuous') {
+    const latest = groupGrades(subject)
+      .reverse()
+      .find((b) => b.average !== null)
+    return latest ? (latest.score ?? latest.average) : null
+  }
+  return null
+}
+
+/** Cuántas evaluaciones (trimestres) se muestran en la media por evaluación. */
+export const TERM_SLOTS = 3
+
+export interface Mean {
+  value: number | null
+  /** Cuántas asignaturas entran en la media. */
+  count: number
+}
+
+export interface TermAverages {
+  /** Media de la 1.ª, 2.ª y 3.ª evaluación de todas las asignaturas que tienen esa evaluación. */
+  terms: Mean[]
+  /** Media de la nota final (o la actual, si aún falta) de todas las asignaturas. */
+  final: Mean
+}
+
+/**
+ * Medias de todas las asignaturas por evaluación y la final. Si faltan notas se hace la media sobre lo
+ * evaluado, como en cada asignatura: una asignatura sin nota en una evaluación no entra en esa media.
+ * Solo cuentan como evaluaciones los bloques de las asignaturas en modo «trimestres» o «continua».
+ */
+export function termAverages(subjects: Subject[]): TermAverages {
+  const terms = Array.from({ length: TERM_SLOTS }, () => ({ sum: 0, count: 0 }))
+  const final = { sum: 0, count: 0 }
+  for (const subject of subjects) {
+    const grade = currentGrade(subject)
+    if (grade !== null) {
+      final.sum += grade
+      final.count++
+    }
+    if (subject.evalMode !== 'terms' && subject.evalMode !== 'continuous') continue
+    groupGrades(subject)
+      .slice(0, TERM_SLOTS)
+      .forEach((block, i) => {
+        const value = block.score ?? block.average
+        if (value === null) return
+        terms[i].sum += value
+        terms[i].count++
+      })
+  }
+  const mean = (a: { sum: number; count: number }): Mean => ({ value: a.count ? a.sum / a.count : null, count: a.count })
+  return { terms: terms.map(mean), final: mean(final) }
 }
 
 export function computeGrades(subject: Evaluable): SubjectGrades {

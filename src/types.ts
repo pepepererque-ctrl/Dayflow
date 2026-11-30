@@ -17,6 +17,13 @@ export type ClassKind = 'theory' | 'practice' | 'lab' | 'seminar' | 'other'
 export type GoalStatus = 'active' | 'completed' | 'paused'
 /** Cursando, pendiente de recuperación, aprobada o suspensa. */
 export type SubjectStatus = 'active' | 'recovery' | 'passed' | 'failed'
+/**
+ * Cómo cuentan los bloques de la evaluación de una asignatura:
+ *  - blocks: se combinan según su peso (p. ej. «Exámenes» 80 % y «Trabajos» 20 %).
+ *  - terms: son trimestres o evaluaciones; la final es la media según su peso.
+ *  - continuous: evaluación continua; la final es solo la nota del último trimestre.
+ */
+export type EvalMode = 'blocks' | 'terms' | 'continuous'
 export type ThemeMode = 'light' | 'dark' | 'system'
 /** DayFlow es una app en español. El campo se conserva por compatibilidad. */
 export type Language = 'es'
@@ -174,6 +181,8 @@ export interface Subject {
   evaluation: EvalItem[]
   /** Bloques de la evaluación (trimestres…). Vacío = lista plana de partes. */
   groups: EvalGroup[]
+  /** Cómo cuentan los bloques. Sin bloques no influye. */
+  evalMode: EvalMode
   createdAt: ISODateTime
 }
 

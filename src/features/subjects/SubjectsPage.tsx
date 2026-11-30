@@ -24,7 +24,7 @@ import { useToast } from '@/components/ui/Toast'
 import { cn } from '@/lib/cn'
 import { CLASS_KINDS, SUBJECT_STATUSES, colorVar } from '@/lib/constants'
 import { formatClock, formatDuration, formatShortDate, minutesFromClock, weekdayShort } from '@/lib/date'
-import { computeGrades, formatGrade, weightedAverage } from '@/lib/grades'
+import { computeGrades, currentGrade, formatGrade, termAverages, weightedAverage } from '@/lib/grades'
 import { navigate } from '@/lib/router'
 import {
   activeCredits,
@@ -60,7 +60,7 @@ function SubjectCard({
   const next = stats.nextDue
   const closed = !isOpenSubject(subject)
   const grades = computeGrades(subject)
-  const shownGrade = grades.final ?? grades.average
+  const shownGrade = currentGrade(subject)
 
   return (
     <Card className="overflow-hidden transition-shadow duration-200 hover:shadow-pop">
@@ -138,6 +138,44 @@ function SubjectCard({
   )
 }
 
+/**
+ * Media de todas las asignaturas en cada evaluación y la final. Si faltan notas se hace la media sobre
+ * lo evaluado: una asignatura sin nota en esa evaluación no entra en su media.
+ */
+function TermMeans({ subjects }: { subjects: Subject[] }) {
+  const t = useT()
+  const means = useMemo(() => termAverages(subjects), [subjects])
+  const items = [
+    { key: 't1', label: t('terms.t1'), mean: means.terms[0] },
+    { key: 't2', label: t('terms.t2'), mean: means.terms[1] },
+    { key: 't3', label: t('terms.t3'), mean: means.terms[2] },
+    { key: 'final', label: t('terms.final'), mean: means.final },
+  ]
+  // Sin ninguna nota todavía no hay nada que enseñar.
+  if (items.every((i) => i.mean.value === null)) return null
+
+  return (
+    <div
+      role="group"
+      aria-label={t('terms.title')}
+      className="flex items-stretch divide-x divide-line overflow-hidden rounded-xl border border-line bg-surface"
+    >
+      {items.map(({ key, label, mean }) => (
+        <div
+          key={key}
+          title={mean.value === null ? undefined : t('terms.hint', { label, n: mean.count })}
+          className={cn('px-3 py-1.5 text-center sm:px-3.5', key === 'final' && 'bg-surface-2')}
+        >
+          <p className="eyebrow whitespace-nowrap">{label}</p>
+          <p className="tnum text-md font-semibold leading-tight text-ink">
+            {mean.value === null ? '—' : formatGrade(mean.value)}
+          </p>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function SubjectsPage() {
   const { state, today } = useApp()
   const t = useT()
@@ -191,6 +229,7 @@ export function SubjectsPage() {
               credits: formatCredits(activeCredits(state.subjects)),
             })
         }
+        aside={empty ? null : <TermMeans subjects={state.subjects} />}
         actions={
           <Button variant="primary" onClick={() => setEditorOpen(true)}>
             <Plus size={16} />
@@ -317,7 +356,7 @@ export function SubjectDetailPage({ subjectId }: { subjectId: string }) {
   const tint = colorVar(subject.color)
   const stats = subjectStats(state, subject.id, today)
   const grades = computeGrades(subject)
-  const shownGrade = grades.final ?? grades.average
+  const shownGrade = currentGrade(subject)
   const tasks = state.tasks
     .filter((x) => x.subjectId === subject.id)
     .sort((a, b) => Number(a.status === 'done') - Number(b.status === 'done'))

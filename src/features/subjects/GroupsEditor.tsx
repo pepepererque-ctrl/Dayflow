@@ -3,13 +3,14 @@ import { AlertTriangle, CornerDownRight, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { TextInput } from '@/components/ui/Field'
 import { Modal } from '@/components/ui/Modal'
+import { Segmented } from '@/components/ui/Segmented'
 import { useToast } from '@/components/ui/Toast'
 import { MAX_EVAL_GROUPS } from '@/lib/constants'
 import { formatGrade } from '@/lib/grades'
 import { uid } from '@/lib/id'
 import { useApp } from '@/store/AppStore'
 import { useT } from '@/i18n/I18nProvider'
-import type { EvalGroup, Subject } from '@/types'
+import type { EvalGroup, EvalMode, Subject } from '@/types'
 
 interface Row {
   id: string
@@ -80,6 +81,11 @@ const PRESETS: Array<{ key: string; build: () => BlockRow[] }> = [
     ],
   },
 ]
+
+/** Qué modo encaja con cada plantilla: los trimestres y evaluaciones son «trimestres». */
+const PRESET_MODE: Record<string, EvalMode> = { trimestersFull: 'terms', trimesters: 'terms', exams: 'blocks', evals: 'terms' }
+
+const MODES: EvalMode[] = ['blocks', 'terms', 'continuous']
 
 const sumWeights = (rows: Row[]) =>
   rows.reduce((sum, r) => {
@@ -156,12 +162,14 @@ export function GroupsEditor({
   const t = useT()
   const [rows, setRows] = useState<BlockRow[]>(() => toRows(subject.groups))
   const [invalid, setInvalid] = useState(false)
+  const [mode, setMode] = useState<EvalMode>(subject.evalMode)
 
   useEffect(() => {
     if (!open) return
     setRows(toRows(subject.groups))
+    setMode(subject.evalMode)
     setInvalid(false)
-  }, [open, subject.groups])
+  }, [open, subject.groups, subject.evalMode])
 
   const count = rows.reduce((n, r) => n + 1 + r.sections.length, 0)
   const full = count >= MAX_EVAL_GROUPS
@@ -215,6 +223,7 @@ export function GroupsEditor({
       id: subject.id,
       patch: {
         groups,
+        evalMode: groups.length ? mode : 'blocks',
         // Las partes de un bloque o apartado que se quita se quedan sin bloque, no desaparecen.
         evaluation: subject.evaluation.map((e) => {
           if (!e.groupId || !kept.has(e.groupId)) return e.groupId ? { ...e, groupId: null } : e
@@ -248,12 +257,30 @@ export function GroupsEditor({
       }
     >
       <div className="space-y-4">
+        {rows.length > 0 ? (
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-ink-2">{t('evalMode.label')}</p>
+            <Segmented
+              size="sm"
+              ariaLabel={t('evalMode.label')}
+              value={mode}
+              onChange={(v) => setMode(v as EvalMode)}
+              options={MODES.map((m) => ({ value: m, label: t(`evalMode.${m}` as 'evalMode.blocks') }))}
+            />
+            <p className="text-xs leading-relaxed text-ink-3">{t(`evalMode.${mode}Hint` as 'evalMode.blocksHint')}</p>
+          </div>
+        ) : null}
+
         {rows.length === 0 ? (
           <div>
             <p className="text-sm text-ink-2">{t('groups.presetsTitle')}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {PRESETS.map((preset) => (
-                <Button key={preset.key} size="sm" variant="secondary" onClick={() => setRows(preset.build())}>
+                <Button key={preset.key} size="sm" variant="secondary" onClick={() => {
+                    setRows(preset.build())
+                    setMode(PRESET_MODE[preset.key] ?? 'blocks')
+                  }}
+                >
                   {t(`groups.preset.${preset.key}` as 'groups.preset.trimesters')}
                 </Button>
               ))}
