@@ -35,11 +35,24 @@
       // no dice nada: esto muestra el error y deja reparar la app sin borrar tus datos.
       (function () {
         var errors = []
+        var failedAssets = []
+        // Tras una reparación la dirección lleva ?r=…: así no se repite en bucle si el fallo sigue.
+        var alreadyRepaired = /[?&]r=\d+/.test(location.search)
         window.addEventListener('error', function (e) {
           // Un archivo que no carga (script o estilos) llega sin mensaje: se nombra el archivo.
           var el = e.target
           if (el && el !== window && (el.src || el.href)) {
-            errors.push('No se pudo cargar ' + String(el.src || el.href).split('/').pop())
+            var url = String(el.src || el.href)
+            errors.push('No se pudo cargar ' + url.split('/').pop())
+            // Un archivo de la propia app (no el icono ni el manifiesto) que falla deja la app rota o sin
+            // estilos: se intenta reparar sola, una vez.
+            if (url.indexOf('/assets/') !== -1) {
+              failedAssets.push(url)
+              if (!alreadyRepaired) {
+                alreadyRepaired = true
+                repair()
+              }
+            }
             return
           }
           var where = e.filename ? ' (' + String(e.filename).split('/').pop() + ':' + e.lineno + ')' : ''
@@ -51,6 +64,11 @@
 
         function repair() {
           var jobs = []
+          // Un 404 guardado por el navegador sobrevive a recargar: se vuelve a pedir cada archivo que falló
+          // saltándose esa copia, y la nueva respuesta la sustituye.
+          failedAssets.forEach(function (url) {
+            jobs.push(fetch(url, { cache: 'reload' }).catch(function () {}))
+          })
           if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
             jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
               return Promise.all(rs.map(function (r) { return r.unregister() }))

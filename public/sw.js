@@ -84,13 +84,17 @@ self.addEventListener('fetch', (event) => {
     caches.match(request).then(
       (hit) =>
         hit ||
-        fetch(request).then((response) => {
-          if (response.ok) {
-            const copy = response.clone()
-            caches.open(VERSION).then((cache) => cache.put(request, copy))
-          }
-          return response
-        }),
+        fetch(request)
+          // Un error aquí puede ser un fallo viejo guardado por el navegador (por ejemplo, de justo cuando se
+          // publicaba una versión): se vuelve a pedir saltándose esa copia antes de darlo por perdido.
+          .then((response) => (response.ok ? response : fetch(request.url, { cache: 'reload' }).catch(() => response)))
+          .then((response) => {
+            if (response.ok) {
+              const copy = response.clone()
+              caches.open(VERSION).then((cache) => cache.put(request, copy))
+            }
+            return response
+          }),
     ),
   )
 })
