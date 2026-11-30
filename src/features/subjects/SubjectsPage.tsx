@@ -144,7 +144,9 @@ function SubjectCard({
  */
 function TermMeans({ subjects }: { subjects: Subject[] }) {
   const t = useT()
-  const means = useMemo(() => termAverages(subjects), [subjects])
+  const { state } = useApp()
+  const periods = state.timetable.evalPeriods
+  const means = useMemo(() => termAverages(subjects, periods), [subjects, periods])
   const items = [
     { key: 't1', label: t('terms.t1'), mean: means.terms[0] },
     { key: 't2', label: t('terms.t2'), mean: means.terms[1] },

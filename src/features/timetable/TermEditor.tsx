@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { Field, TextInput } from '@/components/ui/Field'
 import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
-import { MAX_BREAKS } from '@/lib/constants'
+import { EVAL_PERIOD_SLOTS, MAX_BREAKS } from '@/lib/constants'
 import { isValidISODate } from '@/lib/date'
 import { uid } from '@/lib/id'
 import { useApp } from '@/store/AppStore'
@@ -27,7 +27,8 @@ export function TermEditor({ open, onClose }: { open: boolean; onClose: () => vo
   const [termStart, setTermStart] = useState('')
   const [termEnd, setTermEnd] = useState('')
   const [rows, setRows] = useState<Row[]>([])
-  const [errors, setErrors] = useState<{ term?: string; breaks?: string }>({})
+  const [evals, setEvals] = useState<Array<{ from: string; to: string }>>([])
+  const [errors, setErrors] = useState<{ term?: string; breaks?: string; evals?: string }>({})
 
   useEffect(() => {
     if (!open) return
@@ -35,6 +36,7 @@ export function TermEditor({ open, onClose }: { open: boolean; onClose: () => vo
     setTermStart(tt.termStart ?? '')
     setTermEnd(tt.termEnd ?? '')
     setRows(tt.breaks.map((b) => ({ id: b.id, label: b.label, from: b.from, to: b.to })))
+    setEvals(Array.from({ length: EVAL_PERIOD_SLOTS }, (_, i) => ({ from: tt.evalPeriods[i]?.from ?? '', to: tt.evalPeriods[i]?.to ?? '' })))
     setErrors({})
     // Solo al abrir: reajustar mientras se escribe pisaría lo tecleado.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -48,6 +50,9 @@ export function TermEditor({ open, onClose }: { open: boolean; onClose: () => vo
   const save = () => {
     const found: typeof errors = {}
     if (termStart && termEnd && termEnd < termStart) found.term = t('termEditor.errOrder')
+
+    const badEval = evals.findIndex((e) => e.from && e.to && e.to < e.from)
+    if (badEval >= 0) found.evals = t('termEditor.errEval', { n: badEval + 1 })
 
     const breaks: BreakPeriod[] = []
     for (const row of rows) {
@@ -71,6 +76,7 @@ export function TermEditor({ open, onClose }: { open: boolean; onClose: () => vo
       patch: {
         termStart: termStart || null,
         termEnd: termEnd || null,
+        evalPeriods: evals.map((e) => ({ from: e.from || null, to: e.to || null })),
         breaks: breaks.sort((a, b) => a.from.localeCompare(b.from)),
       },
     })
@@ -125,6 +131,37 @@ export function TermEditor({ open, onClose }: { open: boolean; onClose: () => vo
           </div>
           <p className="mt-1.5 text-xs text-ink-3">{t('termEditor.hint')}</p>
         </div>
+
+        <Field label={t('termEditor.evals')} hint={t('termEditor.evalsHint')} error={errors.evals}>
+          <div className="space-y-2">
+            {evals.map((row, i) => (
+              <div
+                key={i}
+                className="grid grid-cols-2 items-center gap-2 rounded-xl border border-line bg-surface-2 p-2.5 sm:grid-cols-[1fr_9.5rem_9.5rem]"
+              >
+                <span className="col-span-2 text-sm font-medium text-ink sm:col-span-1">{t('termEditor.evalName', { n: i + 1 })}</span>
+                <TextInput
+                  type="date"
+                  value={row.from}
+                  onChange={(e) => {
+                    setEvals((list) => list.map((r, j) => (j === i ? { ...r, from: e.target.value } : r)))
+                    setErrors((x) => ({ ...x, evals: undefined }))
+                  }}
+                  aria-label={t('termEditor.evalFrom', { n: i + 1 })}
+                />
+                <TextInput
+                  type="date"
+                  value={row.to}
+                  onChange={(e) => {
+                    setEvals((list) => list.map((r, j) => (j === i ? { ...r, to: e.target.value } : r)))
+                    setErrors((x) => ({ ...x, evals: undefined }))
+                  }}
+                  aria-label={t('termEditor.evalTo', { n: i + 1 })}
+                />
+              </div>
+            ))}
+          </div>
+        </Field>
 
         <Field label={t('termEditor.breaks')} hint={t('termEditor.breaksHint')} error={errors.breaks}>
           <div className="space-y-2">

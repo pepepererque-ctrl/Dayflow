@@ -1,4 +1,5 @@
-import type { EvalGroup, EvalItem, Subject } from '@/types'
+import { EVAL_PERIOD_SLOTS } from '@/lib/constants'
+import type { EvalGroup, EvalItem, EvalPeriod, Subject } from '@/types'
 
 /** Lo que necesita el cálculo de una asignatura. `groups` puede faltar en datos antiguos. */
 type Evaluable = Pick<Subject, 'evaluation'> & Partial<Pick<Subject, 'groups' | 'evalMode'>>
@@ -243,7 +244,7 @@ export function currentGrade(subject: Evaluable): number | null {
 }
 
 /** Cuántas evaluaciones (trimestres) se muestran en la media por evaluación. */
-export const TERM_SLOTS = 3
+export const TERM_SLOTS = EVAL_PERIOD_SLOTS
 
 export interface Mean {
   value: number | null
@@ -263,24 +264,33 @@ export interface TermAverages {
  * evaluado, como en cada asignatura: una asignatura sin nota en una evaluación no entra en esa media.
  * Solo cuentan como evaluaciones los bloques de las asignaturas en modo «trimestres» o «continua».
  */
-export function termAverages(subjects: Subject[]): TermAverages {
+export function termAverages(subjects: Subject[], periods: EvalPeriod[] = []): TermAverages {
   const terms = Array.from({ length: TERM_SLOTS }, () => ({ sum: 0, count: 0 }))
   const final = { sum: 0, count: 0 }
+  const add = (i: number, value: number | null) => {
+    if (value === null) return
+    terms[i].sum += value
+    terms[i].count++
+  }
   for (const subject of subjects) {
     const grade = currentGrade(subject)
     if (grade !== null) {
       final.sum += grade
       final.count++
     }
-    if (subject.evalMode !== 'terms' && subject.evalMode !== 'continuous') continue
-    groupGrades(subject)
-      .slice(0, TERM_SLOTS)
-      .forEach((block, i) => {
-        const value = block.score ?? block.average
-        if (value === null) return
-        terms[i].sum += value
-        terms[i].count++
-      })
+    if (subject.evalMode === 'terms' || subject.evalMode === 'continuous') {
+      groupGrades(subject)
+        .slice(0, TERM_SLOTS)
+        .forEach((block, i) => add(i, block.score ?? block.average))
+      continue
+    }
+    // Sin trimestres propios: cada nota con fecha cuenta en la evaluación cuyas fechas la contienen.
+    const items = effectiveItems(subject)
+    periods.slice(0, TERM_SLOTS).forEach((period, i) => {
+      if (!period.from || !period.to) return
+      const inside = items.filter((it) => it.date !== null && it.date >= period.from! && it.date <= period.to!)
+      add(i, weightedMean(inside.map((it) => ({ grade: it.grade, weight: itemWeight(subject, it) }))))
+    })
   }
   const mean = (a: { sum: number; count: number }): Mean => ({ value: a.count ? a.sum / a.count : null, count: a.count })
   return { terms: terms.map(mean), final: mean(final) }

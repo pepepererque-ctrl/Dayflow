@@ -166,6 +166,8 @@ export const EVAL_MODES: EvalMode[] = ['blocks', 'terms', 'continuous']
 
 /** Tope de bloques y apartados de evaluación (trimestres, exámenes…) por asignatura. */
 export const MAX_EVAL_GROUPS = 24
+/** Evaluaciones (trimestres) con fechas propias en el horario. */
+export const EVAL_PERIOD_SLOTS = 3
 
 export const STORAGE_KEY = 'dayflow.state.v1'
 export const SCHEMA_VERSION = 1

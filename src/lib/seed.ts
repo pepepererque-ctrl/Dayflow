@@ -445,7 +445,7 @@ export function createSeedState(overrides: Partial<SeedOptions> = {}): AppState 
     habits,
     goals,
     subjects: [],
-    timetable: { slots: [], termStart: null, termEnd: null, breaks: [] },
+    timetable: { slots: [], evalPeriods: [{ from: null, to: null }, { from: null, to: null }, { from: null, to: null }], termStart: null, termEnd: null, breaks: [] },
     blocks,
     sessions,
   }
@@ -476,7 +476,7 @@ export function createEmptyState(lang: Language = defaultLanguage()): AppState {
     habits: [],
     goals: [],
     subjects: [],
-    timetable: { slots: [], termStart: null, termEnd: null, breaks: [] },
+    timetable: { slots: [], evalPeriods: [{ from: null, to: null }, { from: null, to: null }, { from: null, to: null }], termStart: null, termEnd: null, breaks: [] },
     blocks: [],
     sessions: [],
   }

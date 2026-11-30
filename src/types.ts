@@ -206,8 +206,16 @@ export interface BreakPeriod {
   to: ISODate
 }
 
+/** Cuándo empieza y acaba una evaluación (trimestre). Ambos extremos incluidos. */
+export interface EvalPeriod {
+  from: ISODate | null
+  to: ISODate | null
+}
+
 export interface Timetable {
   slots: ClassSlot[]
+  /** Fechas de la 1.ª, 2.ª y 3.ª evaluación (siempre tres, con fechas o sin ellas). */
+  evalPeriods: EvalPeriod[]
   /** Primer y último día de clase; fuera de ese rango las clases no se repiten. */
   termStart: ISODate | null
   termEnd: ISODate | null

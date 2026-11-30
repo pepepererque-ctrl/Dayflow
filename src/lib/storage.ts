@@ -10,6 +10,7 @@ import type {
   EvalGroup,
   EvalItem,
   EvalMode,
+  EvalPeriod,
   FocusSession,
   Goal,
   GoalStatus,
@@ -35,6 +36,7 @@ import {
   CATEGORY_KEYS,
   COLOR_KEYS,
   EVAL_MODES,
+  EVAL_PERIOD_SLOTS,
   MAX_EVAL_GROUPS,
   MAX_EVAL_ITEMS,
   SCHEMA_VERSION,
@@ -316,11 +318,19 @@ function parseTimetable(raw: unknown, subjectIds: Set<string>): Timetable {
     termStart = null
     termEnd = null
   }
+  const evalPeriods: EvalPeriod[] = Array.from({ length: EVAL_PERIOD_SLOTS }, (_, i) => {
+    const p = arr(src.evalPeriods)[i]
+    const from = isRecord(p) ? nullableDate(p.from) : null
+    const to = isRecord(p) ? nullableDate(p.to) : null
+    // Una evaluación al revés se descarta entera.
+    return from && to && to < from ? { from: null, to: null } : { from, to }
+  })
   return {
     slots: arr(src.slots)
       .map((s) => parseSlot(s, subjectIds))
       .filter((s): s is ClassSlot => s !== null)
       .slice(0, MAX_CLASS_SLOTS),
+    evalPeriods,
     termStart,
     termEnd,
     breaks: arr(src.breaks)
